@@ -15,9 +15,9 @@ These experiences strengthened my interest in the intersection of business and t
 
 ## Why This Repository?
 
-This repository is part of my continuous learning journey in AI Engineering. My objective is to move beyond simply using AI tools and develop the technical skills required to build AI applications myself.
+I built these beginner-friendly projects while learning AI Engineering and exploring how modern AI applications work in practice. I’m sharing them here so others who are also starting out can learn alongside me, experiment with the fundamentals, and build their skills step by step.
 
-I am following a build-first approach: each project focuses on a practical concept, from interacting with LLM APIs to designing stateful, tool-using multi-agent systems. I will document the implementation, technical decisions, challenges, and lessons learned as I progress.
+The projects are intentionally basic and hands-on, covering concepts such as LLMs, embeddings, RAG, AI agents, memory, and multi-agent workflows. I hope they can serve as a useful starting point for anyone interested in learning AI Engineering by building real projects.
 
 The projects are designed to build a foundation in:
 
