@@ -1,224 +1,233 @@
-# 01 — Streaming Chatbot with Groq
+# Streaming chatbot with Groq
 
-A command-line chatbot built with Python, the OpenAI-compatible Groq API, and Hugging Face Transformers. This project is a hands-on introduction to the building blocks behind LLM applications: API-based inference, streaming, chat history, tokenization, context management, summarization, and usage estimation.
+I built this project to understand what happens behind a simple LLM-powered chatbot. It runs in the terminal, sends messages to a model through the Groq API, and prints the response as it arrives.
 
-## 1. What this project does
+I am sharing the project for people who are interested in AI Engineering or are just getting started. You can use the code as a small example, run it yourself, change it, and learn how the main parts of an LLM application fit together.
 
-The application lets a user chat with an LLM from the terminal. It:
+**Repository:** [ai-engineering-projects](https://github.com/baturalppekes/ai-engineering-projects)  
+**Main file:** [chat_bot.py](./chat_bot.py)
 
-- sends user messages and conversation history to Groq;
-- streams the model's answer to the terminal as it is generated;
-- keeps the conversation history so later answers can use earlier context;
-- counts the user's input tokens using a Hugging Face tokenizer;
-- applies a simple input-length limit and a session token budget;
-- periodically summarizes older messages to keep the conversation history shorter;
-- reports token usage and an estimated API cost at the end of the session.
+## What I built
 
-**Important:** this is an API-based chatbot. The LLM does not run locally on the user's computer. Python sends requests to Groq, where the selected model generates the responses.
+The chatbot keeps the messages from the current conversation and sends them to the model with each request. It also counts the tokens in each new user message, applies a simple input limit, and summarizes older messages after a number of turns.
 
-## 2. Which model is actually used? GPT-OSS vs Meta Llama
+The current version is a command-line project. It does not have a web interface, database, document search, or connections to external business applications.
 
-There are two different model-related components in this project. They have different jobs:
+## Models and tools
 
-| Component | Identifier | Role in this project |
-|---|---|---|
-| LLM that generates answers | `openai/gpt-oss-20b` | Runs through Groq API and generates chatbot responses and conversation summaries. |
-| Tokenizer | `meta-llama/Llama-3.1-8B-Instruct` | Loaded with Hugging Face `AutoTokenizer` to estimate the number of tokens in a user's input. It does **not** generate chatbot answers. |
+There are two model-related components in the code, and they do different jobs.
 
-### Why use the Meta Llama tokenizer?
+| Component | Name | What it does |
+| --- | --- | --- |
+| Chat model | `openai/gpt-oss-20b` | Generates the chatbot's answers and the conversation summaries. The request is sent to Groq. |
+| Tokenizer | `meta-llama/Llama-3.1-8B-Instruct` | Splits the user's input into token IDs so the code can count them. It does not generate answers. |
 
-The project uses `AutoTokenizer.from_pretrained("meta-llama/Llama-3.1-8B-Instruct")` to turn the user's text into token IDs and count them. This makes it possible to demonstrate tokenization and implement a simple prompt-length check without downloading and running the full Llama model.
+### Why did I use the Llama tokenizer?
 
-A tokenizer is not an LLM. It converts text into token IDs; the LLM processes those IDs and generates output. Here, the actual generation is delegated to Groq's hosted `openai/gpt-oss-20b` model.
+I wanted to work with tokenization and understand how an application can estimate the length of a prompt before sending it to an LLM. I used Hugging Face Transformers' `AutoTokenizer` to load the tokenizer for Meta Llama 3.1 8B Instruct.
 
-**Accuracy note:** the tokenizer loaded here belongs to Llama 3.1, while the generation model is GPT-OSS 20B. Different models can use different tokenization rules, so this count is an approximation—not the exact token count billed by Groq. For precise usage and cost tracking, prefer the usage information returned by the inference API (when available), and use the tokenizer associated with the actual model if a compatible one is available.
+The full Llama model is not downloaded or run for this task. The code only loads its tokenizer.
+
+One thing to keep in mind: the chatbot's response model is GPT-OSS 20B, while the tokenizer belongs to Llama 3.1. Different models may split the same text into different tokens. So the count used for the input limit is an approximation, not the exact token count for GPT-OSS or the usage reported by Groq. If you adapt this project, use a tokenizer that matches the generation model when one is available, and compare estimates with the provider's usage data.
 
 ### Why Groq and the OpenAI Python SDK?
 
-Groq provides hosted inference. The project uses the OpenAI Python SDK with a custom `base_url` because Groq exposes an OpenAI-compatible API interface. This lets the application use familiar calls such as `client.chat.completions.create(...)` while sending requests to Groq.
+I use Groq to access the hosted model instead of running model weights on my own computer. Groq provides an OpenAI-compatible API, so I can use the OpenAI Python package and point it to Groq with a custom `base_url`.
 
-This approach is useful when you want to experiment with LLMs without downloading model weights, setting up a GPU, or managing local inference infrastructure.
+This is useful when learning how to send requests to an LLM without setting up local model inference or a GPU environment.
 
-## 3. Where can this kind of chatbot be used?
+## How the code works
 
-This project is a basic foundation. With suitable data, security controls, integrations, and domain-specific instructions, the same architecture can be extended for:
+The implementation is in `chat_bot.py`. The notes below follow the order in which the application is structured.
 
-- **Internal company assistant:** answer employee questions about policies, processes, and internal documentation.
-- **Customer support:** provide first-line answers, guide users through common issues, and hand complex cases to a human.
-- **Knowledge assistant:** answer questions over manuals, reports, product documentation, or other approved content. A retrieval layer such as RAG would be needed to ground answers in those sources.
-- **Sales assistant:** help prepare account research, draft outreach, summarize customer conversations, and suggest follow-up actions.
-- **Learning assistant:** explain concepts, generate practice questions, and support self-paced learning.
-- **Workflow assistant:** collect information and, after adding tool/function calling and appropriate permissions, interact with business systems.
+### 1. Imports and environment variables
 
-These are potential extensions, not features already implemented in this repository. The current version is a terminal-based general chatbot; it does not yet connect to company documents, CRM systems, websites, or external business tools.
+At the top of the file, I import the packages used by the application:
 
-## 4. How the code works — step by step
+- `openai` creates the API client.
+- `python-dotenv` reads values from a local `.env` file.
+- `transformers` loads the Llama tokenizer.
+- `os` reads environment variables.
+- `time` adds a short delay while streamed text is printed.
 
-The main implementation is in [`chat_bot.py`](./chat_bot.py).
+The API credentials are kept outside the Python file. The application reads `GROQ_API_KEY` and `HF_TOKEN` from the environment.
 
-### Step 1 — Import libraries and load environment variables
+### 2. The `ChatBot` class and `__init__`
 
-- `openai`: provides the OpenAI-compatible client used to call Groq.
-- `python-dotenv`: loads local variables from a `.env` file.
-- `transformers.AutoTokenizer`: loads the Llama tokenizer for input token counting.
-- `os`: reads environment variables.
-- `time`: adds a small delay between streamed text chunks.
+I put the chatbot's main state and methods inside a class called `ChatBot`.
 
-The API keys are read from environment variables rather than being written directly into the source code.
+When an object is created, `__init__`:
 
-### Step 2 — Initialize the ChatBot class
+1. Creates the OpenAI client and points it to Groq's API.
+2. Sets the initial system message. This tells the assistant its name and how it should respond.
+3. Creates counters for input, output, and total tokens.
+4. Sets the turn counter and the two limits used by the application.
+5. Loads the Llama tokenizer from Hugging Face.
 
-The `ChatBot` class groups the chatbot's state and behavior.
+The `messages` list starts with a system message. As the conversation continues, user messages and assistant responses are added to this list.
 
-In `__init__`:
+### 3. Message roles and conversation history
 
-1. The OpenAI client is configured with `GROQ_API_KEY` and Groq's API base URL.
-2. A `system` message sets the assistant's name and response style.
-3. Counters are initialized for total, input, and output tokens.
-4. The iteration counter tracks how many user turns have been submitted.
-5. `token_limit` sets a session-level threshold; `prompt_limit` sets the maximum accepted user-input length according to the selected tokenizer.
-6. The Llama tokenizer is loaded from Hugging Face using `HF_TOKEN` where required.
+Each message is a Python dictionary with a `role` and `content`.
 
-### Step 3 — Understand chat roles and message history
+The code uses three roles:
 
-The `messages` list stores dictionaries with a `role` and `content`:
+- `system` contains instructions for the assistant.
+- `user` contains what the person typed.
+- `assistant` contains the model's response.
 
-- `system`: instructions that shape the assistant's behavior;
-- `user`: the user's message;
-- `assistant`: the model's response.
+The application sends the message list with each request. This is how the model receives earlier parts of the conversation. The API call does not automatically include the history stored in my Python program; the application has to send it.
 
-The full message list is sent with each chat request. This is how the model receives conversational context: the API does not automatically know the earlier turns unless the application includes them in the request.
+### 4. Calling the model and streaming the answer: `bot()`
 
-### Step 4 — Send a request and stream the response (`bot`)
+The `bot` method sends the user's message to Groq.
 
-The `bot` method:
+It adds the new message to the history, then calls:
 
-1. Adds the user's message to `self.messages`.
-2. Calls `chat.completions.create` with the model name, message history, and `stream=True`.
-3. Iterates over the incoming chunks.
-4. Prints each available text delta immediately and appends it to `response_text`.
-5. Adds the completed assistant response to the message history.
-6. Calls the summarization routine after the response.
+```python
+self.llm.chat.completions.create(
+    model='openai/gpt-oss-20b',
+    messages=self.messages,
+    stream=True,
+    stream_options={'include_usage': True}
+)
+```
 
-**Streaming** improves perceived responsiveness: the user sees the answer as it is generated instead of waiting for the entire response. The code also requests usage information through `stream_options={"include_usage": True}`; whether usage data is returned depends on API/model support.
+With `stream=True`, the response arrives in chunks instead of one complete response. The code loops over those chunks, prints each text delta, and adds the text to `response_text`. Once the response is complete, it stores the assistant's answer in the conversation history.
 
-### Step 5 — Count input tokens and apply limits (`chat`)
+The request also asks for usage information with `include_usage`. Whether usage data is included depends on the provider's support for that option. The counters in this project rely on that data being returned.
 
-The `chat` method runs the terminal interaction loop. It:
+### 5. The chat loop and token limit: `chat()`
 
-- reads input from the user;
-- exits when the user types `q`;
-- ignores empty input;
-- calls `self.encoding.encode(user_input)` and counts the resulting token IDs;
-- rejects inputs that exceed `prompt_limit`;
-- stops the session when the tracked total reaches `token_limit`;
-- increments the turn counter and calls `bot`.
+The `chat` method handles the terminal interaction.
 
-The current `prompt_limit` is **10 tokens** and `token_limit` is **10,000 tracked tokens**. These are learning/demo settings, not recommended production limits. Also, the prompt check counts only the new user input with the Llama tokenizer; it does not count the full message history or guarantee the exact number of tokens processed by GPT-OSS.
+It reads what the user types, ignores empty messages, and exits when the user enters `q`. Before sending a message, it runs:
 
-### Step 6 — Summarize older messages (`summarize_messages`)
+```python
+token_count = len(self.encoding.encode(user_input))
+```
 
-To prevent the message history from growing indefinitely, the code attempts a summary every five user turns. If there are at least ten non-system messages:
+The tokenizer turns the text into token IDs. The code counts those IDs and compares the result with `prompt_limit`.
 
-1. It separates older messages from the most recent six.
-2. It asks the same GPT-OSS model to summarize the older part, preserving useful facts, preferences, decisions, and context.
-3. It replaces the older messages with a system-level conversation summary.
-4. It keeps the original system instruction and the latest six messages.
+The current values are:
 
-This is a simple form of conversation memory management. A summary compresses prior context, but it may omit details; it should not be treated as a perfect record.
+- `prompt_limit = 10`: maximum token count for a single new user input, according to the Llama tokenizer.
+- `token_limit = 10000`: session threshold checked against the usage counters.
 
-### Step 7 — Trim messages (`trim_messages`)
+These values are deliberately small for experimentation. The input check only counts the new message; it does not count the full conversation history. Because the tokenizer is not the one used by GPT-OSS, it should not be treated as an exact context-window or billing check.
 
-The class also contains a `trim_messages` method. It keeps system messages and only the most recent number of non-system messages (four by default). This demonstrates a simple history-trimming strategy.
+### 6. Summarizing the conversation: `summarize_messages()`
 
-**Implementation note:** the current `chat` flow does not call `trim_messages`; it is available as a separate method for experimentation. The active history-management behavior is the periodic summarization described above.
+As more messages are added, the conversation history gets longer. Sending the entire history on every request can increase token usage.
 
-### Step 8 — Report usage and estimated cost (`report`)
+In this project, the summarization method runs every five user turns. It waits until there are at least ten non-system messages, then separates the older messages from the latest six.
 
-At the end of the session, `report` prints the stored messages and token counters. It then calculates an estimated cost using the example input/output rates written in the code.
+The older messages are sent to GPT-OSS with an instruction to summarize useful context. The code replaces those older messages with the summary and keeps the latest six messages.
 
-Those rate constants are illustrative placeholders, not a verified current price quote for GPT-OSS 20B on Groq. Update them using the applicable provider pricing before relying on the estimate. Usage counters can also remain incomplete if the API does not return usage data in the streamed response; the code should be checked against the provider's current response behavior.
+This is a basic example of conversation history management. A summary can lose details, so it is not a perfect replacement for the original messages.
 
-### Step 9 — Start and safely finish the application (`main`)
+### 7. Removing older messages: `trim_messages()`
 
-The `main` function creates the chatbot, starts the interaction loop, handles a keyboard interrupt, and calls `report` in a `finally` block so the report is attempted when the session ends.
+There is also a `trim_messages` method. It keeps system messages and the latest few non-system messages. By default, it keeps four.
 
-## 5. Setup and run
+I included this method to try a simpler way of limiting conversation history. It is not currently called by the main chat flow. The method that is active in the current version is `summarize_messages()`.
 
-### Requirements
+### 8. Token report and estimated cost: `report()`
 
-- Python 3.10+ (or a Python version supported by the installed dependencies)
-- A Groq API key
-- A Hugging Face access token if required to access the gated Llama tokenizer repository
+When the session ends, `report` prints the messages and the token counters. It also calculates an estimated cost using the input and output rates currently written in the Python file.
 
-### Install
+Those rates are example values in the code, not a verified current Groq price. If you want to use the cost calculation for a real project, check Groq's current pricing and update the values. The estimate will also be incomplete if usage information is not returned by the streaming response.
 
-Clone the repository and move into this project folder:
+### 9. Starting and ending the program: `main()`
+
+The `main` function creates the chatbot and starts the chat loop. It catches a keyboard interrupt and calls `report()` in a `finally` block so the report is attempted when the program exits.
+
+## Where could this be used?
+
+I built this as a small general-purpose chatbot, but the same basic request-and-response pattern can be used in other projects.
+
+For example, you could adapt it into:
+
+- an internal assistant that answers employee questions;
+- a customer support chatbot for common questions;
+- a learning assistant that explains topics and asks practice questions;
+- a sales assistant that helps draft messages or summarize customer conversations;
+- a knowledge assistant that answers questions using company documents.
+
+These are ideas for future versions, not features in the current code. To answer questions from private documents, for example, you would need to add a retrieval system such as RAG. To let the model take actions in other applications, you would need to add tool or function calling and control which actions it is allowed to perform.
+
+## What you can learn from the project
+
+If you are learning AI Engineering, I recommend opening `chat_bot.py` and following the methods alongside this README. You can use this project to get familiar with:
+
+- **LLM APIs:** sending prompts to a hosted model and reading its response.
+- **OpenAI-compatible APIs:** using the OpenAI Python package with another provider's endpoint.
+- **Prompt structure:** system, user, and assistant roles.
+- **Tokens and tokenization:** how text is converted into token IDs and why token counts matter.
+- **Streaming:** receiving and displaying a response in chunks.
+- **Conversation history:** keeping earlier messages and sending them as context.
+- **Context management:** trimming messages and summarizing older parts of a conversation.
+- **Python:** classes, methods, lists, dictionaries, loops, conditionals, exceptions, and environment variables.
+- **Hugging Face Transformers:** loading a tokenizer from a model repository.
+
+You do not need to understand every concept before running the project. Start by getting the chatbot working, then change one part at a time and observe what happens.
+
+## Run it on your computer
+
+You need Python, a Groq API key, and a Hugging Face token if access to the tokenizer repository requires authentication.
+
+Clone the repository:
 
 ```bash
 git clone https://github.com/baturalppekes/ai-engineering-projects.git
 cd ai-engineering-projects/01-chatbot
 ```
 
-Create and activate a virtual environment (Windows PowerShell):
+Create and activate a virtual environment on Windows PowerShell:
 
 ```powershell
 py -m venv .venv
 .venv\Scripts\Activate.ps1
 ```
 
-Install dependencies:
+Install the packages:
 
 ```bash
 pip install -r requirements.txt
 ```
 
-Create a local `.env` file based on `.env.example` and add your own credentials:
+Create a local file named `.env` in the project folder. You can copy the structure from `.env.example`:
 
 ```env
 GROQ_API_KEY=your_groq_api_key
 HF_TOKEN=your_huggingface_token
 ```
 
-Run the chatbot:
+Then run:
 
 ```bash
 python chat_bot.py
 ```
 
-Type `q` to end the conversation. Do not commit your real `.env` file or API keys.
+Type `q` to end the session. Keep your real `.env` file private and do not upload API keys to GitHub.
 
-## 6. Technical concepts you can learn
+## Ideas for trying it out
 
-By studying and modifying this project, you can practice:
+Once you have run the project, here are a few changes you can make:
 
-1. **LLMs and inference:** what a language model does and how an application sends prompts to a hosted model.
-2. **API integration:** API keys, environment variables, base URLs, client libraries, request/response flow.
-3. **OpenAI-compatible APIs:** reusing a familiar SDK with a compatible provider endpoint.
-4. **Tokenization:** tokens, token IDs, `AutoTokenizer`, encoding, and why token counts vary by tokenizer.
-5. **Prompt engineering:** system instructions, user prompts, assistant responses, and role-based message structure.
-6. **Streaming:** iterators, chunks, deltas, and incremental output.
-7. **Conversation state and context windows:** storing message history and sending context with each request.
-8. **Context management:** trimming older messages, summarizing conversation history, and balancing context with token budgets.
-9. **Usage and cost awareness:** input/output token tracking, usage metadata, and estimating inference cost.
-10. **Python application structure:** classes, constructors, instance attributes, methods, loops, conditionals, exception handling, and `finally`.
-11. **Secrets management:** keeping API credentials outside source code with environment variables and `.env`.
-12. **Hugging Face ecosystem:** model repositories, access tokens, and loading pretrained tokenizer assets with Transformers.
+1. Change the system message and see how it affects the assistant's answers.
+2. Increase `prompt_limit` and test messages of different lengths.
+3. Change the number of recent messages kept by `trim_messages()`.
+4. Change the summarization interval and compare the resulting conversation history.
+5. Add error handling for invalid API keys, network errors, and rate limits.
+6. Save conversation history to a file or database.
+7. Build a simple web interface.
+8. Add RAG so the chatbot can answer questions using a set of documents.
+9. Add tool calling so the model can request specific functions.
 
-## 7. What this project does not implement yet
+The last few ideas require additional code and are not part of the current version.
 
-The following are useful next steps, but are not part of the current implementation:
-
-- using the exact tokenizer for the generation model and validating token counts against provider usage;
-- adding robust error handling, retries, and rate-limit handling for API failures;
-- persisting conversations in a database;
-- building a web interface or deploying the chatbot;
-- connecting private documents through Retrieval-Augmented Generation (RAG);
-- adding tool/function calling so the model can request Python functions or external actions;
-- implementing an agent loop with tool results returned to the model;
-- adding authentication, authorization, logging, monitoring, and privacy controls for production use.
-
-## 8. Project structure
+## Project files
 
 ```text
 01-chatbot/
@@ -230,11 +239,7 @@ The following are useful next steps, but are not part of the current implementat
 
 ## References
 
-- [Groq — OpenAI Compatibility](https://console.groq.com/docs/openai)
-- [Groq — Text Generation and Streaming](https://console.groq.com/docs/text-chat)
-- [Hugging Face — Transformers Tokenizer](https://huggingface.co/docs/transformers/main_classes/tokenizer)
-- [Hugging Face — Llama 3.1 8B Instruct](https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct)
-
-## Status
-
-**Implemented — learning project.** The repository contains a working command-line chatbot and this README documents its current behavior, design choices, limitations, and possible extensions.
+- [Groq API documentation](https://console.groq.com/docs/openai)
+- [Groq text chat and streaming](https://console.groq.com/docs/text-chat)
+- [Hugging Face Transformers: AutoTokenizer](https://huggingface.co/docs/transformers/main_classes/tokenizer)
+- [Meta Llama 3.1 8B Instruct tokenizer](https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct)
