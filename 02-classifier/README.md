@@ -1,60 +1,21 @@
-# 02 — LLM Classifier
+# 02 — Text Classification
 
-I built this small classifier to learn how an LLM can classify text by following instructions and examples in a prompt. The first implementation focuses on sentiment analysis: given a sentence, the model returns whether its sentiment is positive, negative, or neutral.
+I built these small experiments to understand how text classification works with language models. The folder currently contains two approaches: few-shot sentiment analysis with an LLM API, and zero-shot topic classification with a model from Hugging Face.
 
-I am sharing the code for people who are learning AI Engineering and want to see a simple example of an LLM classification task. It is intentionally small, so you can follow the API call and understand how the prompt is assembled.
+I am sharing them for people who are learning AI Engineering and want to see how the same broad task—assigning labels to text—can be approached in different ways.
 
-## What this project does
+## What is included?
 
-The script takes a text input, sends it to a model through the Groq API, and prints the model's sentiment classification.
+| File | Task | Approach |
+|---|---|---|
+| [`sentiment_analysis.py`](./sentiment_analysis.py) | Classify a review as positive, negative, or neutral | Few-shot prompting with GPT-OSS 20B through Groq |
+| [`zero_shot_topic_classification.py`](./zero_shot_topic_classification.py) | Classify text into finance, health, or sport | Zero-shot classification with DistilBERT MNLI |
 
-For example:
+The two scripts use different models and run in different ways. The first sends a request to Groq's hosted model. The second downloads and runs a Hugging Face model locally (by default, on CPU unless a device is configured).
 
-```text
-Input: the movie is perfect
-Output: sentiment:positive
-```
+## 1. Few-shot sentiment analysis
 
-The current implementation uses three labelled examples in the prompt. This is **few-shot prompting**: instead of training or fine-tuning a model, I provide examples of the expected input and output format so the model can follow the pattern when it classifies a new sentence.
-
-## How it works
-
-The code is in [`sentiment_analysis.py`](./sentiment_analysis.py).
-
-### 1. Load the libraries and environment variables
-
-```python
-import dotenv
-import os
-from openai import OpenAI
-
-dotenv.load_dotenv()
-```
-
-- `dotenv` loads values from a local `.env` file.
-- `os` reads environment variables.
-- `OpenAI` is the Python SDK client used to call the Groq API.
-
-The API key is stored in `.env`, rather than being written directly in the code.
-
-### 2. Initialize the Analyzer class
-
-The `Analyzer` class keeps the model client and the prompt examples together.
-
-```python
-self.llm = OpenAI(
-    api_key=os.getenv('GROQ_API_KEY'),
-    base_url='https://api.groq.com/openai/v1'
-)
-```
-
-The OpenAI Python SDK is configured with Groq's API endpoint. The SDK provides the client interface, while Groq hosts the model and processes the request.
-
-### 3. Give the model instructions and examples
-
-The `self.messages` list contains one system message and three example conversations.
-
-The system message tells the model which labels to use: positive, negative, or neutral. The following user-assistant pairs show examples of each label:
+In `sentiment_analysis.py`, I use the Groq API with the OpenAI Python SDK. The prompt includes an instruction and three labelled examples:
 
 | Example text | Expected label |
 |---|---|
@@ -62,79 +23,144 @@ The system message tells the model which labels to use: positive, negative, or n
 | the wait time was way too long | negative |
 | it was an average experience, nothing special | neutral |
 
-These examples are included in the prompt as context. This is why the approach is called **few-shot prompting**. The model is not being retrained; it uses the examples provided at inference time to guide its response.
+When a new review is passed to `sentiment_analysis()`, these examples are sent along with it. The model uses them as in-context guidance to produce a sentiment label.
 
-### 4. Send a new text for classification
+This is called **few-shot prompting**. The model is not being retrained; the examples are part of the prompt for that request.
 
-The `sentiment_analysis(self, text)` method receives a string. It sends the examples stored in `self.messages` together with the new user message:
+The API client uses the `GROQ_API_KEY` environment variable and Groq's OpenAI-compatible endpoint. The model selected in the script is `openai/gpt-oss-20b`.
 
-```python
-messages=[
-    *self.messages,
-    {'role': 'user', 'content': text}
-]
+## 2. Zero-shot topic classification
+
+The second experiment is in `zero_shot_topic_classification.py`.
+
+It takes a text and assigns it to one of the candidate topics:
+
+- `finance`
+- `health`
+- `sport`
+
+For example:
+
+```text
+Input: fitness activity is good for our body
 ```
 
-The `*self.messages` expression unpacks the existing list into the new list. The new text is appended as another user message.
+The classifier should rank `health` above the other candidate labels for this example. The actual scores are produced by the model when you run the script.
 
-The API request uses:
+### Why is this zero-shot?
 
-- `model='openai/gpt-oss-20b'` to select the model available through Groq.
-- `temperature=0.1` to keep the output relatively consistent. A low temperature does not guarantee identical outputs in every situation.
-- `messages` to send the instruction, examples, and text to classify.
+I provide the model with the text and the candidate labels, but I do not include labelled training examples in the prompt. I also do not fine-tune the model for these three topics.
 
-The method returns the text in `response.choices[0].message.content`.
+Zero-shot does not mean that the model has never been trained. The model has already learned language patterns during its original training and NLI fine-tuning. The point is that I can ask it to classify a new text into labels supplied at inference time, without training a new classifier for this task.
 
-### 5. Run the application
+### The model: DistilBERT MNLI
 
-The `main()` function creates an `Analyzer`, passes a sentence to `sentiment_analysis()`, and prints the returned classification.
-
-The final condition:
+The script loads:
 
 ```python
-if __name__ == "__main__":
-    main()
+pipeline(
+    "zero-shot-classification",
+    model="typeform/distilbert-base-uncased-mnli"
+)
 ```
 
-runs `main()` when this file is executed directly. It does not automatically run the function when the file is imported by another Python module.
+This is a DistilBERT model fine-tuned on the Multi-Genre Natural Language Inference (MNLI) task. The Transformers zero-shot classification pipeline uses the model's NLI capability to compare the input text with each candidate label.
 
-## Few-shot vs zero-shot classification
+At a high level, the pipeline forms a hypothesis for each label and checks how well the text supports it. It then ranks the candidate labels by their scores.
 
-This first version is a **few-shot** example because the prompt contains labelled examples.
+The model is not generating a paragraph or a new label. It is scoring the candidate labels that I provide.
 
-- **Zero-shot:** give the model the classification instruction, but no labelled examples.
-- **Few-shot:** give the model the instruction and a small number of labelled examples.
+### Step-by-step code walkthrough
 
-Trying both approaches with the same set of test sentences is a useful next experiment. You can compare whether the examples make the output more consistent for your use case.
+**1. Load the pipeline**
 
-## Where could it be used?
+```python
+from transformers import pipeline
 
-Sentiment classification can be a starting point for applications such as:
+self.classifier = pipeline(
+    "zero-shot-classification",
+    model="typeform/distilbert-base-uncased-mnli"
+)
+```
 
-- sorting customer reviews into positive, negative, and neutral groups;
-- analysing feedback from surveys;
-- helping support teams identify negative customer experiences;
-- reviewing comments about a product or service.
+- `pipeline` is a high-level Transformers interface for common machine learning tasks.
+- `zero-shot-classification` selects the zero-shot classification task.
+- `model` identifies the pretrained model that performs the classification.
 
-This script is a basic demonstration, not a production sentiment-analysis system. It does not currently process batches, store results, or measure classification quality.
+The model weights are downloaded from Hugging Face the first time the script runs and cached locally for later runs.
 
-## What you can learn from this project
+**2. Define candidate labels**
 
-By running and modifying the script, you can practise:
+```python
+labels = ["finance", "health", "sport"]
+```
 
-- **LLM API integration:** connecting a Python application to a hosted model.
-- **Prompt engineering:** writing instructions and examples that guide model output.
-- **Few-shot prompting:** using labelled examples as in-context guidance.
-- **Text classification:** mapping free-form text to a defined set of labels.
-- **Chat message structure:** working with system, user, and assistant roles.
-- **Python fundamentals:** classes, methods, lists, dictionaries, function arguments, and environment variables.
-- **Inference parameters:** understanding how temperature can affect response variability.
+These are the categories I want to compare. You can change them or add more, depending on the classification task.
+
+**3. Classify the text**
+
+```python
+result = self.classifier(
+    text,
+    candidate_labels=labels
+)
+```
+
+The pipeline receives the input text and candidate labels. It returns a dictionary containing:
+
+- `sequence`: the original input text;
+- `labels`: candidate labels sorted by score, from highest to lowest;
+- `scores`: the corresponding scores.
+
+The scores are relative model scores for the supplied candidates. They should not be treated as calibrated probabilities or a guarantee that the top label is correct.
+
+**4. Display the result**
+
+```python
+for label, score in zip(result["labels"], result["scores"]):
+    print(f"{label}: {score:.4f}")
+```
+
+`zip()` pairs each label with its score. The formatting `:.4f` prints the score with four digits after the decimal point.
+
+## Few-shot and zero-shot: what is the difference?
+
+| | Few-shot | Zero-shot |
+|---|---|---|
+| Examples in the prompt | Yes | No |
+| Task-specific fine-tuning required | No | No |
+| How the task is described | Instructions plus examples | Instructions or candidate labels |
+| This repository's example | Groq + GPT-OSS sentiment analysis | DistilBERT MNLI topic classification |
+
+These are prompting / inference approaches, not two model architectures. The examples here also use different models, so their scores should not be compared as if they were a controlled benchmark.
+
+## Where could these approaches be used?
+
+Sentiment analysis can help group customer reviews, survey responses, and product feedback by tone.
+
+Topic classification can help route incoming messages to the right team. For example, a message about an invoice could be labelled finance, a question about exercise could be labelled health, and a message about a match could be labelled sport.
+
+These scripts are learning examples. They do not currently include batch processing, a labelled evaluation dataset, confidence thresholds, or production monitoring.
+
+## What I am learning from these examples
+
+Working through both scripts gives me a chance to practise:
+
+- Python classes, methods, lists, dictionaries, and function arguments;
+- calling a hosted LLM through an OpenAI-compatible API;
+- using environment variables to keep API credentials out of source code;
+- system, user, and assistant message roles;
+- few-shot prompting and in-context examples;
+- Hugging Face Transformers pipelines;
+- encoder-based models and Natural Language Inference (NLI);
+- zero-shot classification with candidate labels;
+- reading and interpreting model scores.
 
 ## Run it locally
 
-You need Python and a Groq API key.
+You need Python and the packages listed in `requirements.txt`.
 
-Clone the repository and move into the project folder:
+Clone the repository and move into this folder:
 
 ```bash
 git clone https://github.com/baturalppekes/ai-engineering-projects.git
@@ -145,7 +171,7 @@ Create and activate a virtual environment on Windows PowerShell:
 
 ```powershell
 py -m venv .venv
-.venv\Scripts\Activate.ps1
+.venv\\Scripts\\Activate.ps1
 ```
 
 Install the dependencies:
@@ -154,16 +180,35 @@ Install the dependencies:
 pip install -r requirements.txt
 ```
 
-Create a local `.env` file and add your Groq API key:
+### Run few-shot sentiment analysis
+
+This script calls Groq, so create a local `.env` file using `.env.example` and add your own API key:
 
 ```env
 GROQ_API_KEY=your_groq_api_key
 ```
 
-You can use `.env.example` as the template. Then run:
+Then run:
 
 ```bash
 python sentiment_analysis.py
+```
+
+### Run zero-shot topic classification
+
+This script uses the Hugging Face model directly and does not need a Groq API key:
+
+```bash
+python zero_shot_topic_classification.py
+```
+
+The first run downloads the model files. You need an internet connection for that initial download. The files are then cached on your computer.
+
+If the `pipenv` command is not recognized on Windows and Pipenv is installed for Python 3.12, you can run it as a Python module:
+
+```powershell
+py -3.12 -m pipenv install -r requirements.txt
+py -3.12 -m pipenv run python zero_shot_topic_classification.py
 ```
 
 Do not commit your real `.env` file or API key to GitHub.
@@ -174,16 +219,18 @@ Do not commit your real `.env` file or API key to GitHub.
 02-classifier/
 ├── README.md
 ├── sentiment_analysis.py
+├── zero_shot_topic_classification.py
 ├── requirements.txt
-└── .env.example
+├── .env.example
+└── .gitignore
 ```
 
-## Next steps
+## What I plan to try next
 
-I plan to extend this folder with a few related experiments:
+- Test zero-shot classification with different candidate labels and alternative wording.
+- Run both approaches on the same collection of texts and manually review their outputs.
+- Build a small labelled evaluation set and measure accuracy, precision, recall, and F1.
+- Try a dedicated zero-shot classification model and compare its latency and results.
+- Explore NLI labels such as entailment, contradiction, and neutral using premise-hypothesis pairs.
 
-1. A zero-shot classifier, where the model receives labels and instructions but no labelled examples.
-2. An NLI-based classifier using premise-hypothesis pairs and the labels entailment, contradiction, and neutral.
-3. A small evaluation set to compare the approaches on the same examples.
-
-These are planned extensions; they are not part of the current sentiment-analysis script yet.
+After these classification experiments, I plan to move on to embeddings and semantic search in the next project folder.
