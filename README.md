@@ -4,7 +4,7 @@ A hands-on learning journey to strengthen my practical **AI Engineering** capabi
 
 ## About Me
 
-Hi, I'm **Baturalp Pekeş**, an Economics graduate with a minor in Management Information Systems from **Istanbul University**, where I graduated with High Honors. My academic background combines business, economics, and information systems, and I have complemented it with international experience through an Erasmus+ exchange semester in Italy.
+Hi, I'm **Baturalp Pekeş**, an Economics graduate with a minor in Management Information Systems from **Istanbul University**, where I graduated with High Honors. My academic background combines business, economics, and information systems.
 
 I have gained professional experience across technology, cloud, AI adoption, enterprise sales, innovation, and business development. During my time at **Microsoft Türkiye**, I worked across Specialist and Account Team environments and gained exposure to Microsoft Copilot, Azure, Power BI, Power Platform, and the Microsoft 365 ecosystem. I also took part in an Agentic AI hackathon, exploring how AI agents, data, and cloud technologies can support business decision-making. Previously, I worked in innovation and business development at **Bosch Türkiye**.
 
@@ -81,5 +81,3 @@ My goal is not only to make these projects work, but also to understand **why** 
 I welcome feedback, suggestions, and discussions from the AI and developer community.
 
 ---
-
-*Built as part of my ongoing journey to become a more capable AI Engineer — learning by building, experimenting, and sharing.*
