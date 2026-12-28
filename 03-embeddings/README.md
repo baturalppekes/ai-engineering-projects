@@ -257,7 +257,7 @@ On Windows PowerShell:
 
 ```powershell
 py -3.12 -m venv .venv
-.venv\\Scripts\\Activate.ps1
+.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 python semantic_search.py
 ```
