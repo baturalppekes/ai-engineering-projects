@@ -247,6 +247,13 @@ pipenv install -r requirements.txt
 pipenv run python zero_shot_topic_classification.py
 ```
 
+On Windows, if `pipenv` is installed for Python 3.12 but the command is not on PATH, you can invoke it as a module:
+
+```powershell
+py -3.12 -m pipenv install -r requirements.txt
+py -3.12 -m pipenv run python zero_shot_topic_classification.py
+```
+
 Do not commit your real `.env` file or API key to GitHub.
 
 ## Project files
