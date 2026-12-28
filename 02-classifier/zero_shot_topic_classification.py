@@ -26,7 +26,9 @@ def main():
     result = classifier.classify_topic(text)
 
     print(f"Text: {result['sequence']}")
-    print("Classification results:")
+    print(f"Predicted topic: {result['labels'][0]}")
+    print(f"Top score: {result['scores'][0]:.4f}")
+    print("\nAll candidate scores:")
 
     for label, score in zip(result["labels"], result["scores"]):
         print(f"{label}: {score:.4f}")
