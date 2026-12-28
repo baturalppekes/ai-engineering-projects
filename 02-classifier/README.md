@@ -207,7 +207,7 @@ Create and activate a virtual environment on Windows PowerShell:
 
 ```powershell
 py -m venv .venv
-.venv\\Scripts\\Activate.ps1
+.venv\Scripts\Activate.ps1
 ```
 
 Install the dependencies:
