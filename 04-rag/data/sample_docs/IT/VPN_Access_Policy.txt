@@ -1,0 +1,14 @@
+SAMPLE DOCUMENT — FICTIONAL TRAINING CONTENT
+Document: VPN Access Policy
+Department: IT
+Version: 1.0
+
+Employees who need to access internal company resources while working outside the office must submit a VPN Access Request through the IT service portal.
+
+The request must include the employee's name, department, manager, and business reason for remote access. The employee's manager must approve the request before IT can activate access.
+
+Multi-factor authentication (MFA) is required for every VPN connection. Employees must never share their VPN credentials or approve an MFA request they did not initiate.
+
+If the VPN connection fails, employees should check their internet connection, confirm that the VPN client is up to date, and contact the IT service desk if the issue continues.
+
+This sample policy is fictional and is provided only to test document ingestion and retrieval.
