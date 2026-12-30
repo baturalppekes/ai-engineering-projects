@@ -28,10 +28,13 @@ The projects are designed to build a foundation in:
 - Persistent memory, PostgreSQL, and conversation state
 - LangGraph workflows and multi-agent orchestration
 
+New to these topics? Start with the [Getting Started guide](./00-getting-started/) for a practical introduction to the concepts used throughout the repository.
+
 ## Project Roadmap
 
 | # | Project | Main Focus |
 |---|---|---|
+| 00 | [Getting Started](./00-getting-started/) | Core AI concepts, practical use cases, and a guide to the project roadmap |
 | 01 | [Chatbot](./01-chatbot) | Streaming LLM chatbot, tokens, context windows, summarization, and cost estimation |
 | 02 | [Classifier](./02-classifier) | Sentiment analysis and zero-shot classification |
 | 03 | [Embeddings](./03-embeddings) | Text embeddings, cosine similarity, and semantic search |
