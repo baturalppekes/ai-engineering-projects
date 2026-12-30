@@ -30,7 +30,8 @@ def main():
     indexed_count = index_documents(vector_store, chunks)
 
     print(f"\nIngestion complete. Indexed {indexed_count} chunk(s).")
-    print(f"Chroma data is stored in: {vector_store._persist_directory}")
+    from config import CHROMA_DIR
+    print(f"Chroma data is stored in: {CHROMA_DIR}")
 
 
 if __name__ == "__main__":
