@@ -1,0 +1,14 @@
+SAMPLE DOCUMENT — FICTIONAL TRAINING CONTENT
+Document: Travel Expense Policy
+Department: Finance
+Version: 1.0
+
+Business travel must be approved by the employee's manager before bookings are made.
+
+Employees should submit expense claims through the finance portal after the trip. Each expense claim must include the travel dates, business purpose, expense category, amount, currency, and supporting receipts.
+
+Expenses that exceed the limits configured in the finance policy require an additional approval. The finance team reviews submitted claims and may request further documentation if a receipt or business purpose is missing.
+
+Personal expenses must not be submitted as business expenses.
+
+This sample policy is fictional and is provided only to test document ingestion and retrieval.
