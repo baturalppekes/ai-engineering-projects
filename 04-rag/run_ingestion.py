@@ -1,6 +1,7 @@
 from config import (
     CHUNK_OVERLAP,
     CHUNK_SIZE,
+    CHROMA_DIR,
     DOCUMENTS_DIR
 )
 from chunking import split_documents
@@ -30,7 +31,6 @@ def main():
     indexed_count = index_documents(vector_store, chunks)
 
     print(f"\nIngestion complete. Indexed {indexed_count} chunk(s).")
-    from config import CHROMA_DIR
     print(f"Chroma data is stored in: {CHROMA_DIR}")
 
 
