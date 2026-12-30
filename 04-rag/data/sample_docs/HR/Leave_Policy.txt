@@ -1,0 +1,14 @@
+SAMPLE DOCUMENT — FICTIONAL TRAINING CONTENT
+Document: Leave Policy
+Department: HR
+Version: 1.0
+
+Employees should submit planned annual leave requests through the HR portal. The request should include the requested dates and the employee's manager.
+
+The employee's manager reviews team availability and approves or declines the request in the HR portal. Employees should not assume that leave is approved until the request status is marked as approved.
+
+For unexpected absence due to illness or an emergency, employees should notify their manager and follow the absence reporting process described in the HR portal.
+
+Questions about leave balances or exceptional circumstances should be directed to the HR team.
+
+This sample policy is fictional and is provided only to test document ingestion and retrieval.
